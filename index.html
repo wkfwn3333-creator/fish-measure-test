@@ -32,13 +32,14 @@ button:disabled{opacity:.5}
 input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;border:0;padding:0 12px}
 /* editor */
 #edit{padding-top:calc(env(safe-area-inset-top) + 12px)}
-#hint{font-size:18px;font-weight:700;text-align:center;margin:4px 0 10px}
+#hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:700;text-align:center;margin:4px 0 10px}
 #pc{display:block;width:100%;margin:0 auto;border-radius:10px;touch-action:none;background:#000}
 #tools{display:grid;grid-template-columns:1fr 1fr repeat(4,48px);gap:6px;margin-top:10px}
 #tools button{min-height:48px;padding:0}
 #tools .on{background:var(--acc);color:#fff}
-#elen{text-align:center;font-size:40px;font-weight:800;line-height:1.1;margin-top:12px}
-#ewarn{text-align:center;color:#ffd23f;font-size:15px;min-height:22px;margin:4px 0 10px}
+#elen{text-align:center;font-size:34px;font-weight:800;line-height:1.1;margin-top:8px}
+#ewarn{text-align:center;color:#ffd23f;font-size:14px;margin:2px 0 6px}
+#ewarn:empty{display:none}
 #edit .row{margin-top:10px}
 /* AR overlay */
 #ov{position:fixed;inset:0;display:none;pointer-events:none}
@@ -83,8 +84,7 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
   <div id="elen">&nbsp;</div>
   <div id="ewarn"></div>
   <input id="ereal" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)">
-  <div class="row"><button class="ghost" id="eagain">다시 찍기</button><button class="main" id="esave" disabled>저장</button></div>
-  <div class="row"><button class="ghost" id="ecancel">취소</button></div>
+  <div class="row"><button class="ghost" id="ecancel">취소</button><button class="ghost" id="eagain">다시 찍기</button><button class="main" id="esave" disabled>저장</button></div>
 </section>
 <div id="big"><img alt="측정 사진"></div>
 
@@ -231,12 +231,14 @@ function openEditor(c){
   scrollTo(0,0);
 }
 function fitCanvas(){
-  const maxW=Math.min(innerWidth-24,616), maxH=innerHeight*0.68;
+  pc.style.height='0px';
+  const ed=$('edit'), rest=ed.scrollHeight;
+  const maxW=Math.min(innerWidth-24,616), maxH=Math.max(200, innerHeight-rest-8);
   const k=Math.min(maxW/pc.width, maxH/pc.height);
   pc.style.width=Math.round(pc.width*k)+'px'; pc.style.height=Math.round(pc.height*k)+'px';
 }
 function updateHint(){
-  $('hint').textContent = !hd ? '머리 끝 근처를 탭하세요' : !tl ? '꼬리 끝 근처를 탭하세요' : '화면 아무 곳이나 끌면 선택한 점이 천천히 움직여요';
+  $('hint').textContent = !hd ? '머리 끝을 탭하세요' : !tl ? '꼬리 끝을 탭하세요' : '끌어서 미세 조정';
   $('selH').classList.toggle('on', active==='hd'); $('selT').classList.toggle('on', active==='tl');
 }
 function toUV(e){
