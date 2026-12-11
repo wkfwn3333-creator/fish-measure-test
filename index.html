@@ -2,39 +2,46 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>물고기 길이 측정 테스트</title>
 <style>
 :root{--bg:#06222e;--ink:#eaf6fa;--acc:#ff2e7e;--sub:#9fc3d0}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
-main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px) 16px 48px}
 h1{font-size:30px;line-height:1.15;margin:8px 0 12px}
+h2{font-size:20px;margin:32px 0 8px}
 p,li{color:var(--sub)}
 b{color:var(--ink)}
 button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;padding:0 20px;cursor:pointer}
 .main{background:var(--acc);color:#fff;width:100%;font-size:18px}
 .ghost{background:rgba(255,255,255,.14);color:var(--ink)}
 #msg{margin-top:12px;color:#ffb3cd}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
-td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.15);text-align:right}
-th:first-child,td:first-child{text-align:left}
+.card{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.card img,.card .noimg{width:120px;height:90px;object-fit:cover;border-radius:8px;background:rgba(255,255,255,.08);cursor:pointer}
+.card .noimg{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub)}
+.len{font-size:26px;font-weight:800}
+.meta{font-size:13px;color:var(--sub)}
+#big{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#big.on{display:flex}
+#big img{max-width:100%;max-height:100%;border-radius:8px}
 /* AR overlay */
 #ov{position:fixed;inset:0;display:none;pointer-events:none}
 #ov.on{display:block}
-#ov *{pointer-events:auto}
-#cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none}
+#ov button,#ov input{pointer-events:auto}
+#cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
 #cross:before{left:21px;top:0;width:2px;height:44px}
 #cross:after{top:21px;left:0;height:2px;width:44px}
-#live{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px;font-size:14px;pointer-events:none}
-#top{position:absolute;left:0;right:0;top:0;padding:14px 16px;background:linear-gradient(rgba(0,0,0,.65),transparent);font-size:17px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}
-#bot{position:absolute;left:0;right:0;bottom:0;padding:16px;display:grid;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
-#res{font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
-#res big{font-size:30px;font-weight:800;color:#fff}
+#live{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px;font-size:14px;white-space:nowrap}
+#top{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 72px);padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.6);font-size:17px;font-weight:700;text-align:center}
+#bot{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);display:grid;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+#res{text-shadow:0 1px 3px #000;text-align:center}
+#res big{display:block;font-size:44px;font-weight:800;line-height:1.1}
+#res small{font-size:14px;color:#cfe3ea}
 .row{display:flex;gap:10px}
 .row button{flex:1}
-.dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #fff;pointer-events:none}
+.dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #fff}
 .dot span{position:absolute;left:18px;top:-6px;font-size:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000}
 #real{width:100%;font-size:16px;min-height:48px;border-radius:12px;border:0;padding:0 12px}
 </style>
@@ -46,22 +53,22 @@ th:first-child,td:first-child{text-align:left}
   <ol>
     <li>물고기(또는 길이를 아는 막대)를 손에 들고, 카메라에서 50cm~1m 떨어뜨려요.</li>
     <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데 숫자가 거리예요.</li>
-    <li>십자선을 <b>몸통 → 머리 끝 → 꼬리 끝</b> 순서로 맞추고 "찍기"를 눌러요.</li>
-    <li>두 가지 계산 결과가 나와요. A는 끝점의 깊이를 직접 쓰고, B는 몸통 거리를 기준으로 계산해요.</li>
+    <li>물고기 전체가 화면에 들어오게 하고, 십자선을 <b>몸통 → 머리 끝 → 꼬리 끝</b> 순서로 맞추며 "찍기"를 눌러요. 몸통을 찍을 때 사진이 저장돼요.</li>
   </ol>
   <button class="main" id="start">측정 시작</button>
   <div id="msg"></div>
-  <h2 style="font-size:20px;margin-top:28px">측정 기록</h2>
-  <table><thead><tr><th>#</th><th>A (cm)</th><th>B (cm)</th><th>실제 (cm)</th><th>A 오차</th><th>B 오차</th></tr></thead><tbody id="log"></tbody></table>
+  <h2>측정 기록</h2>
+  <div id="log"></div>
   <p id="empty">아직 기록이 없어요.</p>
   <div class="row" style="margin-top:12px"><button class="ghost" id="copy">기록 복사</button><button class="ghost" id="clear">기록 지우기</button></div>
 </main>
+<div id="big"><img alt="측정 사진"></div>
 
 <div id="ov">
-  <div id="top">1단계: 십자선을 물고기 몸통에 맞추고 찍기</div>
   <div id="cross"></div>
   <div id="live">깊이 인식 중…</div>
   <div id="dots"></div>
+  <div id="top">1단계: 십자선을 물고기 몸통에 맞추고 찍기</div>
   <div id="bot">
     <div id="res"></div>
     <input id="real" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)" style="display:none">
@@ -79,10 +86,15 @@ const $ = id => document.getElementById(id);
 const steps = ['body','head','tail'];
 const labels = {body:'몸통',head:'머리',tail:'꼬리'};
 const colors = {body:'#4fd1ff',head:'#ff2e7e',tail:'#ffd23f'};
-const tips = ['1단계: 십자선을 물고기 몸통에 맞추고 찍기','2단계: 십자선을 머리 끝에 맞추고 찍기','3단계: 십자선을 꼬리 끝에 맞추고 찍기','완료! 실제 길이를 알면 입력 후 "기록 저장"'];
-let session=null, gl=null, ref=null, step=0, pts={}, sampling=null, lastView=null, result=null;
+const tips = ['1단계: 십자선을 물고기 몸통에 맞추고 찍기','2단계: 십자선을 머리 끝에 맞추고 찍기','3단계: 십자선을 꼬리 끝에 맞추고 찍기','완료! 실제 길이를 알면 입력하고 저장하세요'];
+const KEY='fishlog2';
+let session=null, gl=null, ref=null, binding=null, step=0, pts={}, sampling=null, lastView=null, result=null, photo=null, starting=false;
 let log=[];
-try{ log = JSON.parse(localStorage.getItem('fishlog')||'[]'); }catch(e){}
+try{ log = JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
+try{
+  const old = JSON.parse(localStorage.getItem('fishlog')||'[]');
+  if(old.length && !log.length){ log = old.map(r=>({...r, len: pickLen(r.a,r.b), t: Date.now()})); localStorage.removeItem('fishlog'); }
+}catch(e){}
 
 const v3 = {
   sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
@@ -92,18 +104,29 @@ const v3 = {
   len:a=>Math.hypot(a[0],a[1],a[2])
 };
 const median = arr => { const s=[...arr].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; };
+const mulv = (M,v)=>[0,1,2,3].map(r=>M[r]*v[0]+M[4+r]*v[1]+M[8+r]*v[2]+M[12+r]*v[3]);
+// One length for the user: average when both methods agree, else trust the body-plane method
+function pickLen(a,b){ return Math.abs(a-b)/b < 0.1 ? (a+b)/2 : b; }
 
 function renderLog(){
-  $('log').innerHTML = log.map((r,i)=>{
-    const ea = r.real ? ((r.a-r.real)/r.real*100).toFixed(1)+'%' : '-';
-    const eb = r.real ? ((r.b-r.real)/r.real*100).toFixed(1)+'%' : '-';
-    return `<tr><td>${i+1}</td><td>${r.a.toFixed(1)}</td><td>${r.b.toFixed(1)}</td><td>${r.real||'-'}</td><td>${ea}</td><td>${eb}</td></tr>`;
+  $('log').innerHTML = log.slice().reverse().map((r,ri)=>{
+    const i = log.length-1-ri;
+    const err = r.real ? `실제 ${r.real}cm · 오차 ${((r.len-r.real)/r.real*100).toFixed(1)}%` : '실제 길이 미입력';
+    const d = new Date(r.t||Date.now());
+    const when = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    const img = r.img ? `<img src="${r.img}" data-i="${i}" alt="측정 사진">` : `<div class="noimg">사진 없음</div>`;
+    return `<div class="card">${img}<div><div class="len">약 ${r.len.toFixed(1)}cm</div><div class="meta">${err}</div><div class="meta">${when} · 거리 ${(r.dist*100).toFixed(0)}cm</div></div></div>`;
   }).join('');
   $('empty').style.display = log.length ? 'none' : 'block';
 }
-function saveLog(){ try{ localStorage.setItem('fishlog', JSON.stringify(log)); }catch(e){} renderLog(); }
+function saveLog(){
+  for(;;){
+    try{ localStorage.setItem(KEY, JSON.stringify(log)); break; }
+    catch(e){ const r = log.find(x=>x.img); if(!r) break; delete r.img; } // storage full: drop oldest photos
+  }
+  renderLog();
+}
 
-// depth sample around a normalized view point; returns median meters or null
 function sampleDepth(depth, cx, cy){
   const vals=[];
   for(let dx=-2;dx<=2;dx++) for(let dy=-2;dy<=2;dy++){
@@ -112,45 +135,104 @@ function sampleDepth(depth, cx, cy){
   }
   return vals.length>=5 ? median(vals) : null;
 }
-
 function viewRay(view){
   const m = view.transform.matrix;
   return { pos:[m[12],m[13],m[14]], dir:[-m[8],-m[9],-m[10]] };
 }
-
-function project(p){
-  if(!lastView) return null;
-  const vm = lastView.transform.inverse.matrix, pm = lastView.projectionMatrix;
-  const mulv = (M,v)=>[0,1,2,3].map(r=>M[r]*v[0]+M[4+r]*v[1]+M[8+r]*v[2]+M[12+r]*v[3]);
-  const c = mulv(pm, mulv(vm, [p[0],p[1],p[2],1]));
+function projectWith(inv, proj, p, W, H){
+  const c = mulv(proj, mulv(inv, [p[0],p[1],p[2],1]));
   if(c[3]<=0) return null;
-  return [ (c[0]/c[3]*0.5+0.5)*innerWidth, (1-(c[1]/c[3]*0.5+0.5))*innerHeight ];
+  return [ (c[0]/c[3]*0.5+0.5)*W, (1-(c[1]/c[3]*0.5+0.5))*H ];
 }
-
 function drawDots(){
+  if(!lastView){ return; }
+  const inv=lastView.transform.inverse.matrix, proj=lastView.projectionMatrix;
   $('dots').innerHTML = Object.keys(pts).map(k=>{
-    const s = project(pts[k].depthPt); if(!s) return '';
+    const s = projectWith(inv, proj, pts[k].depthPt, innerWidth, innerHeight); if(!s) return '';
     return `<div class="dot" style="left:${s[0]}px;top:${s[1]}px;background:${colors[k]}"><span>${labels[k]}</span></div>`;
   }).join('');
 }
 
+// --- camera photo (needs 'camera-access'; skipped when unsupported) ---
+let prog=null, quad=null, fbo=null, fboTex=null;
+function initGrab(){
+  const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
+  prog=gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D t;varying vec2 uv;void main(){gl_FragColor=texture2D(t,uv);}'));
+  gl.linkProgram(prog);
+  quad=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  fbo=gl.createFramebuffer(); fboTex=gl.createTexture();
+}
+function grabPhoto(view){
+  if(!binding || !view.camera) return null;
+  try{
+    const tex = binding.getCameraImage(view.camera);
+    if(!tex) return null;
+    if(!prog) initGrab();
+    const W=view.camera.width, H=view.camera.height;
+    gl.bindTexture(gl.TEXTURE_2D,fboTex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,fboTex,0);
+    gl.viewport(0,0,W,H);
+    gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.uniform1i(gl.getUniformLocation(prog,'t'),0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+    const loc=gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    const px=new Uint8Array(W*H*4);
+    gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer);
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const ctx=c.getContext('2d'); const img=ctx.createImageData(W,H);
+    for(let y=0;y<H;y++) img.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4), y*W*4); // flip rows
+    ctx.putImageData(img,0,0);
+    return { canvas:c, inv:view.transform.inverse.matrix.slice(), proj:view.projectionMatrix.slice() };
+  }catch(e){ return null; }
+}
+function finishPhoto(p1, p2, len){
+  if(!photo) return null;
+  const {canvas, inv, proj} = photo;
+  const scale = Math.min(1, 720/Math.max(canvas.width, canvas.height));
+  const W=Math.round(canvas.width*scale), H=Math.round(canvas.height*scale);
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d'); x.drawImage(canvas,0,0,W,H);
+  const a=projectWith(inv,proj,p1,W,H), b=projectWith(inv,proj,p2,W,H);
+  if(a && b){
+    x.lineCap='round';
+    x.strokeStyle='rgba(0,0,0,.6)'; x.lineWidth=9; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke();
+    x.strokeStyle='#ff2e7e'; x.lineWidth=5; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke();
+    for(const q of [a,b]){ x.fillStyle='#fff'; x.beginPath(); x.arc(q[0],q[1],8,0,7); x.fill(); }
+  }
+  const label=`약 ${len.toFixed(1)}cm`;
+  x.font=`800 ${Math.round(W*0.08)}px system-ui,sans-serif`;
+  const tw=x.measureText(label).width, pad=W*0.03, h=W*0.11;
+  x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(pad, H-h-pad, tw+pad*2, h);
+  x.fillStyle='#fff'; x.textBaseline='middle'; x.fillText(label, pad*2, H-pad-h/2);
+  return c.toDataURL('image/jpeg',0.75);
+}
+
 function compute(){
   const {body,head,tail} = pts;
-  // A: direct depth at each tip
   const a = v3.len(v3.sub(head.depthPt, tail.depthPt))*100;
-  // B: intersect tip rays with plane through body point, normal = camera dir at body capture
   const n = body.ray.dir, p0 = body.depthPt;
   const onPlane = r => { const t = v3.dot(v3.sub(p0, r.pos), n) / v3.dot(r.dir, n); return v3.add(r.pos, v3.mul(r.dir, t)); };
-  const b = v3.len(v3.sub(onPlane(head.ray), onPlane(tail.ray)))*100;
-  result = {a,b,dist:body.d};
-  $('res').innerHTML = `A (끝점 깊이) <big>${a.toFixed(1)}cm</big><br>B (몸통 기준) <big>${b.toFixed(1)}cm</big><br>촬영 거리 약 ${(body.d*100).toFixed(0)}cm`;
+  const hb = onPlane(head.ray), tb = onPlane(tail.ray);
+  const b = v3.len(v3.sub(hb, tb))*100;
+  const len = pickLen(a,b);
+  const img = finishPhoto(hb, tb, len);
+  result = {a,b,len,dist:body.d,img};
+  $('res').innerHTML = `<big>약 ${len.toFixed(1)}cm</big><small>촬영 거리 약 ${(body.d*100).toFixed(0)}cm${img?' · 사진 저장됨':''}</small>`;
   $('real').style.display='block';
   $('shot').textContent='기록 저장';
 }
 
-function setStep(i){
-  step=i; $('top').textContent = tips[i];
-}
+function setStep(i){ step=i; $('top').textContent = tips[i]; }
 
 function onFrame(t, frame){
   if(!session) return;
@@ -168,14 +250,15 @@ function onFrame(t, frame){
   if(sampling){
     const ray = viewRay(view);
     if(d){ sampling.ds.push(d); sampling.pts.push(v3.add(ray.pos, v3.mul(ray.dir,d))); sampling.rays.push(ray); }
+    if(step===0 && !sampling.photo && d) sampling.photo = grabPhoto(view);
     sampling.frames++;
     if(sampling.frames>=12){
       const s = sampling; sampling=null;
       if(s.ds.length<4){ $('top').textContent = '깊이를 못 잡았어요. 폰을 살짝 움직이고 다시 찍어주세요'; }
       else{
         const avg = arr => [0,1,2].map(k=>arr.reduce((x,p)=>x+p[k],0)/arr.length);
-        const r = s.rays[Math.floor(s.rays.length/2)];
-        pts[steps[step]] = { depthPt:avg(s.pts), ray:r, d:median(s.ds) };
+        pts[steps[step]] = { depthPt:avg(s.pts), ray:s.rays[Math.floor(s.rays.length/2)], d:median(s.ds) };
+        if(step===0) photo = s.photo||null;
         if(step<2) setStep(step+1); else { setStep(3); compute(); }
       }
       $('shot').disabled=false;
@@ -184,7 +267,15 @@ function onFrame(t, frame){
   drawDots();
 }
 
-let starting=false;
+async function requestAR(withCamera){
+  return navigator.xr.requestSession('immersive-ar', {
+    requiredFeatures:['depth-sensing','local'],
+    optionalFeatures: withCamera ? ['dom-overlay','camera-access'] : ['dom-overlay'],
+    domOverlay:{root:$('ov')},
+    depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
+  });
+}
+
 async function start(){
   if(starting) return;
   starting=true; $('msg').textContent='';
@@ -194,25 +285,22 @@ async function start(){
     if(!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)))
       throw new Error('이 기기나 브라우저는 AR을 지원하지 않아요. 크롬 앱에서 열고, "Google Play 서비스(AR)"가 설치돼 있는지 확인해주세요.');
     let s;
-    try{
-      s = await navigator.xr.requestSession('immersive-ar', {
-        requiredFeatures:['depth-sensing','local'],
-        optionalFeatures:['dom-overlay'],
-        domOverlay:{root:$('ov')},
-        depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
-      });
-    }catch(e){
+    try{ s = await requestAR(true); }
+    catch(e){
       if(/already an active/i.test(e.message)) throw new Error('이전 AR 세션이 아직 켜져 있어요. 이 탭을 닫고 크롬 앱에서 주소를 새로 열어주세요.');
-      throw new Error('AR 시작 실패: 깊이 인식(Depth API)을 지원하지 않는 기기일 수 있어요. ('+e.message+')');
+      try{ s = await requestAR(false); }
+      catch(e2){ throw new Error('AR 시작 실패: 깊이 인식(Depth API)을 지원하지 않는 기기일 수 있어요. ('+e2.message+')'); }
     }
     session = s;
-    session.addEventListener('end', ()=>{ session=null; $('ov').classList.remove('on'); });
+    session.addEventListener('end', ()=>{ session=null; binding=null; prog=null; $('ov').classList.remove('on'); });
     try{
       const canvas = document.createElement('canvas');
-      gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
+      gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true, preserveDrawingBuffer:false});
       if(gl.makeXRCompatible) await gl.makeXRCompatible();
       session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
       ref = await session.requestReferenceSpace('local');
+      binding = (window.XRWebGLBinding && session.enabledFeatures && session.enabledFeatures.includes('camera-access')) ? new XRWebGLBinding(session, gl) : null;
+      if(!binding && window.XRWebGLBinding && !session.enabledFeatures){ try{ binding = new XRWebGLBinding(session, gl); }catch(e){} }
     }catch(e){
       try{ await session.end(); }catch(_){}
       throw new Error('AR 화면 준비 실패: '+e.message);
@@ -228,7 +316,7 @@ async function start(){
 }
 
 function resetRun(){
-  pts={}; result=null; sampling=null; setStep(0);
+  pts={}; result=null; sampling=null; photo=null; setStep(0);
   $('res').innerHTML=''; $('real').value=''; $('real').style.display='none';
   $('shot').textContent='찍기'; $('shot').disabled=false;
 }
@@ -239,15 +327,20 @@ $('exit').addEventListener('click', ()=>{ if(session) session.end(); });
 $('shot').addEventListener('click', ()=>{
   if(step===3 && result){
     const real = parseFloat($('real').value);
-    log.push({a:result.a, b:result.b, real: real>0 ? real : null, dist:result.dist});
+    log.push({a:result.a, b:result.b, len:result.len, real: real>0 ? real : null, dist:result.dist, img:result.img||null, t:Date.now()});
     saveLog(); resetRun(); return;
   }
   if(sampling) return;
-  sampling = {frames:0, ds:[], pts:[], rays:[]};
+  sampling = {frames:0, ds:[], pts:[], rays:[], photo:null};
   $('shot').disabled=true;
 });
+$('log').addEventListener('click', e=>{
+  const im = e.target.closest('img'); if(!im) return;
+  $('big').querySelector('img').src = im.src; $('big').classList.add('on');
+});
+$('big').addEventListener('click', ()=>$('big').classList.remove('on'));
 $('copy').addEventListener('click', async ()=>{
-  const txt = ['#\tA(cm)\tB(cm)\t실제(cm)\t거리(cm)'].concat(log.map((r,i)=>`${i+1}\t${r.a.toFixed(1)}\t${r.b.toFixed(1)}\t${r.real||''}\t${(r.dist*100).toFixed(0)}`)).join('\n');
+  const txt = ['#\t길이(cm)\t실제(cm)\t오차(%)\tA(cm)\tB(cm)\t거리(cm)'].concat(log.map((r,i)=>[i+1, r.len.toFixed(1), r.real||'', r.real?((r.len-r.real)/r.real*100).toFixed(1):'', r.a.toFixed(1), r.b.toFixed(1), (r.dist*100).toFixed(0)].join('\t'))).join('\n');
   try{ await navigator.clipboard.writeText(txt); $('copy').textContent='복사됨'; }catch(e){ $('copy').textContent='복사 실패'; }
   setTimeout(()=>$('copy').textContent='기록 복사',1500);
 });
