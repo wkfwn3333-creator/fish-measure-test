@@ -8,12 +8,14 @@
 :root{--bg:#06222e;--ink:#eaf6fa;--acc:#ff2e7e;--sub:#9fc3d0}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
-main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px) 16px 48px}
+main,#edit{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px) 16px 48px}
 h1{font-size:30px;line-height:1.15;margin:8px 0 12px}
 h2{font-size:20px;margin:32px 0 8px}
 p,li{color:var(--sub)}
 b{color:var(--ink)}
+[hidden]{display:none!important}
 button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;padding:0 20px;cursor:pointer}
+button:disabled{opacity:.5}
 .main{background:var(--acc);color:#fff;width:100%;font-size:18px}
 .ghost{background:rgba(255,255,255,.14);color:var(--ink)}
 #msg{margin-top:12px;color:#ffb3cd}
@@ -25,6 +27,16 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;
 #big{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 #big.on{display:flex}
 #big img{max-width:100%;max-height:100%;border-radius:8px}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;border:0;padding:0 12px}
+/* editor */
+#edit{padding-top:calc(env(safe-area-inset-top) + 12px)}
+#hint{font-size:18px;font-weight:700;text-align:center;margin:4px 0 10px}
+#pc{display:block;margin:0 auto;border-radius:10px;touch-action:none;background:#000}
+#elen{text-align:center;font-size:40px;font-weight:800;line-height:1.1;margin-top:12px}
+#ewarn{text-align:center;color:#ffd23f;font-size:15px;min-height:22px;margin:4px 0 10px}
+#edit .row{margin-top:10px}
 /* AR overlay */
 #ov{position:fixed;inset:0;display:none;pointer-events:none}
 #ov.on{display:block}
@@ -39,21 +51,19 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;
 #res{text-shadow:0 1px 3px #000;text-align:center}
 #res big{display:block;font-size:44px;font-weight:800;line-height:1.1}
 #res small{font-size:14px;color:#cfe3ea}
-.row{display:flex;gap:10px}
-.row button{flex:1}
 .dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #fff}
 .dot span{position:absolute;left:18px;top:-6px;font-size:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000}
-#real{width:100%;font-size:16px;min-height:48px;border-radius:12px;border:0;padding:0 12px}
 </style>
 </head>
 <body>
 <main id="home">
   <h1>물고기 길이 측정 테스트</h1>
-  <p>폰의 깊이 인식(ARCore)으로 물고기를 <b>손에 든 채로</b> 길이를 재는 테스트 페이지예요. 갤럭시의 <b>크롬 앱</b>에서 열어주세요. 다른 앱 안의 브라우저에서는 안 될 수 있어요.</p>
+  <p>물고기를 <b>손에 든 채로 한 번 찍고</b>, 사진에서 머리와 꼬리를 탭하면 길이가 나와요. 갤럭시의 <b>크롬 앱</b>에서 열어주세요.</p>
   <ol>
-    <li>물고기(또는 길이를 아는 막대)를 손에 들고, 카메라에서 50cm~1m 떨어뜨려요.</li>
-    <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데 숫자가 거리예요.</li>
-    <li>물고기 전체가 화면에 들어오게 하고, 십자선을 <b>몸통 → 머리 끝 → 꼬리 끝</b> 순서로 맞추며 "찍기"를 눌러요. 몸통을 찍을 때 사진이 저장돼요.</li>
+    <li>물고기(또는 길이를 아는 막대)를 들고, 카메라에서 50cm~1m 떨어뜨려요. 물고기 옆면이 카메라를 보게 들어주세요.</li>
+    <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데에 거리가 나오면 준비 완료예요.</li>
+    <li>십자선을 <b>물고기 몸통 가운데</b>에 맞추고, 물고기 전체가 화면에 들어오게 해서 "찍기"를 눌러요.</li>
+    <li>사진에서 <b>머리 끝 → 꼬리 끝</b>을 탭해요. 점을 끌어서 위치를 고칠 수 있어요.</li>
   </ol>
   <button class="main" id="start">측정 시작</button>
   <div id="msg"></div>
@@ -62,18 +72,28 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;
   <p id="empty">아직 기록이 없어요.</p>
   <div class="row" style="margin-top:12px"><button class="ghost" id="copy">기록 복사</button><button class="ghost" id="clear">기록 지우기</button></div>
 </main>
+
+<section id="edit" hidden>
+  <div id="hint">머리 끝을 탭하세요</div>
+  <canvas id="pc"></canvas>
+  <div id="elen">&nbsp;</div>
+  <div id="ewarn"></div>
+  <input id="ereal" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)">
+  <div class="row"><button class="ghost" id="eagain">다시 찍기</button><button class="main" id="esave" disabled>저장</button></div>
+  <div class="row"><button class="ghost" id="ecancel">취소</button></div>
+</section>
 <div id="big"><img alt="측정 사진"></div>
 
 <div id="ov">
   <div id="cross"></div>
   <div id="live">깊이 인식 중…</div>
   <div id="dots"></div>
-  <div id="top">1단계: 십자선을 물고기 몸통에 맞추고 찍기</div>
+  <div id="top">십자선을 물고기 몸통 가운데에 맞추고 찍기</div>
   <div id="bot">
     <div id="res"></div>
     <input id="real" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)" style="display:none">
     <div class="row">
-      <button class="ghost" id="reset">다시</button>
+      <button class="ghost" id="reset" hidden>다시</button>
       <button class="main" id="shot">찍기</button>
     </div>
     <button class="ghost" id="exit">종료</button>
@@ -83,38 +103,24 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;
 <script>
 {
 const $ = id => document.getElementById(id);
-const steps = ['body','head','tail'];
-const labels = {body:'몸통',head:'머리',tail:'꼬리'};
-const colors = {body:'#4fd1ff',head:'#ff2e7e',tail:'#ffd23f'};
-const tips = ['1단계: 십자선을 물고기 몸통에 맞추고 찍기','2단계: 십자선을 머리 끝에 맞추고 찍기','3단계: 십자선을 꼬리 끝에 맞추고 찍기','완료! 실제 길이를 알면 입력하고 저장하세요'];
 const KEY='fishlog2';
-let session=null, gl=null, ref=null, binding=null, step=0, pts={}, sampling=null, lastView=null, result=null, photo=null, starting=false;
+let session=null, gl=null, ref=null, binding=null, sampling=null, lastView=null, starting=false;
+let photoMode=true; // false = fallback (no camera access): aim crosshair at head/tail
 let log=[];
 try{ log = JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
-try{
-  const old = JSON.parse(localStorage.getItem('fishlog')||'[]');
-  if(old.length && !log.length){ log = old.map(r=>({...r, len: pickLen(r.a,r.b), t: Date.now()})); localStorage.removeItem('fishlog'); }
-}catch(e){}
 
-const v3 = {
-  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
-  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
-  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
-  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
-  len:a=>Math.hypot(a[0],a[1],a[2])
-};
 const median = arr => { const s=[...arr].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; };
 const mulv = (M,v)=>[0,1,2,3].map(r=>M[r]*v[0]+M[4+r]*v[1]+M[8+r]*v[2]+M[12+r]*v[3]);
-// One length for the user: average when both methods agree, else trust the body-plane method
-function pickLen(a,b){ return Math.abs(a-b)/b < 0.1 ? (a+b)/2 : b; }
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len3=a=>Math.hypot(a[0],a[1],a[2]);
 
+/* ---------- records ---------- */
 function renderLog(){
-  $('log').innerHTML = log.slice().reverse().map((r,ri)=>{
-    const i = log.length-1-ri;
+  $('log').innerHTML = log.slice().reverse().map(r=>{
     const err = r.real ? `실제 ${r.real}cm · 오차 ${((r.len-r.real)/r.real*100).toFixed(1)}%` : '실제 길이 미입력';
     const d = new Date(r.t||Date.now());
     const when = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    const img = r.img ? `<img src="${r.img}" data-i="${i}" alt="측정 사진">` : `<div class="noimg">사진 없음</div>`;
+    const img = r.img ? `<img src="${r.img}" alt="측정 사진">` : `<div class="noimg">사진 없음</div>`;
     return `<div class="card">${img}<div><div class="len">약 ${r.len.toFixed(1)}cm</div><div class="meta">${err}</div><div class="meta">${when} · 거리 ${(r.dist*100).toFixed(0)}cm</div></div></div>`;
   }).join('');
   $('empty').style.display = log.length ? 'none' : 'block';
@@ -122,11 +128,13 @@ function renderLog(){
 function saveLog(){
   for(;;){
     try{ localStorage.setItem(KEY, JSON.stringify(log)); break; }
-    catch(e){ const r = log.find(x=>x.img); if(!r) break; delete r.img; } // storage full: drop oldest photos
+    catch(e){ const r = log.find(x=>x.img); if(!r) break; delete r.img; }
   }
   renderLog();
 }
+function addRecord(rec){ log.push({...rec, t:Date.now()}); saveLog(); }
 
+/* ---------- depth helpers ---------- */
 function sampleDepth(depth, cx, cy){
   const vals=[];
   for(let dx=-2;dx<=2;dx++) for(let dy=-2;dy<=2;dy++){
@@ -135,25 +143,30 @@ function sampleDepth(depth, cx, cy){
   }
   return vals.length>=5 ? median(vals) : null;
 }
-function viewRay(view){
-  const m = view.transform.matrix;
-  return { pos:[m[12],m[13],m[14]], dir:[-m[8],-m[9],-m[10]] };
+const GW=64, GH=48;
+function depthGrid(depth){
+  const g=new Float32Array(GW*GH);
+  for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){
+    let d=0; try{ d=depth.getDepthInMeters((i+.5)/GW,(j+.5)/GH); }catch(e){}
+    g[j*GW+i]=d;
+  }
+  return g;
 }
-function projectWith(inv, proj, p, W, H){
-  const c = mulv(proj, mulv(inv, [p[0],p[1],p[2],1]));
-  if(c[3]<=0) return null;
-  return [ (c[0]/c[3]*0.5+0.5)*W, (1-(c[1]/c[3]*0.5+0.5))*H ];
+function gridAt(g,u,v){
+  const ci=Math.floor(u*GW), cj=Math.floor(v*GH), vals=[];
+  for(let j=cj-1;j<=cj+1;j++) for(let i=ci-1;i<=ci+1;i++){
+    if(i<0||j<0||i>=GW||j>=GH) continue;
+    const d=g[j*GW+i]; if(d>0.05&&d<8) vals.push(d);
+  }
+  return vals.length>=3 ? median(vals) : null;
 }
-function drawDots(){
-  if(!lastView){ return; }
-  const inv=lastView.transform.inverse.matrix, proj=lastView.projectionMatrix;
-  $('dots').innerHTML = Object.keys(pts).map(k=>{
-    const s = projectWith(inv, proj, pts[k].depthPt, innerWidth, innerHeight); if(!s) return '';
-    return `<div class="dot" style="left:${s[0]}px;top:${s[1]}px;background:${colors[k]}"><span>${labels[k]}</span></div>`;
-  }).join('');
+// direction in view space (z = -1) through normalized image point (u,v), v from top
+function viewDir(P,u,v){
+  const x=u*2-1, y=1-v*2;
+  return [(x+P[8])/P[0], (y+P[9])/P[5], -1];
 }
 
-// --- camera photo (needs 'camera-access'; skipped when unsupported) ---
+/* ---------- camera photo ---------- */
 let prog=null, quad=null, fbo=null, fboTex=null;
 function initGrab(){
   const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
@@ -190,50 +203,155 @@ function grabPhoto(view){
     gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer);
     const c=document.createElement('canvas'); c.width=W; c.height=H;
     const ctx=c.getContext('2d'); const img=ctx.createImageData(W,H);
-    for(let y=0;y<H;y++) img.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4), y*W*4); // flip rows
+    for(let y=0;y<H;y++) img.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4), y*W*4);
     ctx.putImageData(img,0,0);
-    return { canvas:c, inv:view.transform.inverse.matrix.slice(), proj:view.projectionMatrix.slice() };
+    // reject an all-black frame (camera not ready)
+    let sum=0; for(let i=0;i<px.length;i+=4000) sum+=px[i]+px[i+1]+px[i+2];
+    return sum>0 ? c : null;
   }catch(e){ return null; }
 }
-function finishPhoto(p1, p2, len){
-  if(!photo) return null;
-  const {canvas, inv, proj} = photo;
-  const scale = Math.min(1, 720/Math.max(canvas.width, canvas.height));
-  const W=Math.round(canvas.width*scale), H=Math.round(canvas.height*scale);
-  const c=document.createElement('canvas'); c.width=W; c.height=H;
-  const x=c.getContext('2d'); x.drawImage(canvas,0,0,W,H);
-  const a=projectWith(inv,proj,p1,W,H), b=projectWith(inv,proj,p2,W,H);
-  if(a && b){
-    x.lineCap='round';
-    x.strokeStyle='rgba(0,0,0,.6)'; x.lineWidth=9; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke();
-    x.strokeStyle='#ff2e7e'; x.lineWidth=5; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke();
-    for(const q of [a,b]){ x.fillStyle='#fff'; x.beginPath(); x.arc(q[0],q[1],8,0,7); x.fill(); }
+
+/* ---------- photo editor: tap head & tail ---------- */
+let cap=null, hd=null, tl=null, drag=null, loupe=null, editRes=null;
+const pc=$('pc'), px=pc.getContext('2d');
+
+function openEditor(c){
+  cap=c; hd=null; tl=null; editRes=null;
+  $('home').hidden=true; $('edit').hidden=false;
+  $('ereal').value=''; $('esave').disabled=true; $('elen').innerHTML='&nbsp;'; $('ewarn').textContent='';
+  const s=Math.min(1, 1440/Math.max(c.img.width,c.img.height));
+  pc.width=Math.round(c.img.width*s); pc.height=Math.round(c.img.height*s);
+  fitCanvas(); updateHint(); drawEdit();
+  scrollTo(0,0);
+}
+function fitCanvas(){
+  const maxW=Math.min(innerWidth-32,608), maxH=innerHeight*0.6;
+  const k=Math.min(maxW/pc.width, maxH/pc.height);
+  pc.style.width=Math.round(pc.width*k)+'px'; pc.style.height=Math.round(pc.height*k)+'px';
+}
+function updateHint(){
+  $('hint').textContent = !hd ? '머리 끝을 탭하세요' : !tl ? '꼬리 끝을 탭하세요' : '점을 끌어서 위치를 고칠 수 있어요';
+}
+function toUV(e){
+  const r=pc.getBoundingClientRect();
+  return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)), Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];
+}
+function drawEdit(){
+  const W=pc.width,H=pc.height, R=Math.max(10,W*0.022);
+  px.drawImage(cap.img,0,0,W,H);
+  if(hd&&tl){
+    px.lineCap='round';
+    px.strokeStyle='rgba(0,0,0,.6)'; px.lineWidth=R*0.9; px.beginPath(); px.moveTo(hd[0]*W,hd[1]*H); px.lineTo(tl[0]*W,tl[1]*H); px.stroke();
+    px.strokeStyle='#ff2e7e'; px.lineWidth=R*0.5; px.beginPath(); px.moveTo(hd[0]*W,hd[1]*H); px.lineTo(tl[0]*W,tl[1]*H); px.stroke();
   }
-  const label=`약 ${len.toFixed(1)}cm`;
+  for(const [p,c,l] of [[hd,'#ff2e7e','머리'],[tl,'#ffd23f','꼬리']]){
+    if(!p) continue;
+    px.fillStyle=c; px.strokeStyle='#fff'; px.lineWidth=R*0.3;
+    px.beginPath(); px.arc(p[0]*W,p[1]*H,R,0,7); px.fill(); px.stroke();
+    px.font=`800 ${Math.round(R*1.4)}px system-ui,sans-serif`; px.fillStyle='#fff';
+    px.strokeStyle='rgba(0,0,0,.7)'; px.lineWidth=R*0.35; px.strokeText(l,p[0]*W+R*1.4,p[1]*H-R*1.2); px.fillText(l,p[0]*W+R*1.4,p[1]*H-R*1.2);
+  }
+  if(loupe){ // magnifier while dragging, placed on the opposite side
+    const Z=3, S=W*0.28, sx=loupe[0]*W, sy=loupe[1]*H;
+    const lx = sx < W/2 ? W-S-10 : 10, ly=10;
+    px.save(); px.beginPath(); px.arc(lx+S/2,ly+S/2,S/2,0,7); px.clip();
+    px.drawImage(cap.img, (sx-S/(2*Z))*cap.img.width/W, (sy-S/(2*Z))*cap.img.height/H, S/Z*cap.img.width/W, S/Z*cap.img.height/H, lx,ly,S,S);
+    px.restore();
+    px.strokeStyle='#fff'; px.lineWidth=3; px.beginPath(); px.arc(lx+S/2,ly+S/2,S/2,0,7); px.stroke();
+    px.beginPath(); px.moveTo(lx+S/2-10,ly+S/2); px.lineTo(lx+S/2+10,ly+S/2); px.moveTo(lx+S/2,ly+S/2-10); px.lineTo(lx+S/2,ly+S/2+10); px.stroke();
+  }
+}
+function measureEdit(){
+  if(!(hd&&tl)){ editRes=null; return; }
+  const P=cap.proj, dB=cap.dBody;
+  const dh=viewDir(P,hd[0],hd[1]), dt=viewDir(P,tl[0],tl[1]);
+  // B: both tips on the plane at body distance (facing the camera)
+  const b = len3(sub(mul(dh,dB), mul(dt,dB)))*100;
+  // A: each tip at its own depth (corrects tilt), only if both tips look like part of the fish
+  const zh=gridAt(cap.grid,hd[0],hd[1]), zt=gridAt(cap.grid,tl[0],tl[1]);
+  const ok = z => z && Math.abs(z-dB) < 0.3;
+  let a=null, tilt=0;
+  if(ok(zh)&&ok(zt)){
+    a = len3(sub(mul(dh,zh), mul(dt,zt)))*100;
+    tilt = Math.asin(Math.min(1, Math.abs(zh-zt)*100/a))*180/Math.PI;
+  }
+  const len = (a && Math.abs(a-b)/b < 0.25) ? (a+b)/2 : b;
+  editRes={len,a,b,tilt,dist:dB};
+  $('elen').textContent=`약 ${len.toFixed(1)}cm`;
+  $('ewarn').textContent = tilt>20 ? '물고기가 기울어져 있어요. 카메라와 평행하게 들고 다시 찍으면 더 정확해요.' : '';
+  $('esave').disabled=false;
+}
+function nearest(uv){
+  const r=pc.getBoundingClientRect(), lim=44;
+  let best=null, bd=1e9;
+  for(const k of ['hd','tl']){
+    const p = k==='hd'?hd:tl; if(!p) continue;
+    const d=Math.hypot((p[0]-uv[0])*r.width,(p[1]-uv[1])*r.height);
+    if(d<lim && d<bd){ bd=d; best=k; }
+  }
+  return best;
+}
+pc.addEventListener('pointerdown', e=>{
+  const uv=toUV(e); pc.setPointerCapture(e.pointerId);
+  drag = nearest(uv);
+  if(!drag){ if(!hd){ hd=uv; drag='hd'; } else if(!tl){ tl=uv; drag='tl'; } else return; }
+  if(drag==='hd') hd=uv; else tl=uv;
+  loupe=uv; updateHint(); drawEdit();
+});
+pc.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const uv=toUV(e); if(drag==='hd') hd=uv; else tl=uv;
+  loupe=uv; drawEdit();
+});
+const endDrag=()=>{ if(!drag) return; drag=null; loupe=null; measureEdit(); updateHint(); drawEdit(); };
+pc.addEventListener('pointerup', endDrag);
+pc.addEventListener('pointercancel', endDrag);
+addEventListener('resize', ()=>{ if(cap) fitCanvas(); });
+
+function closeEditor(){ cap=null; $('edit').hidden=true; $('home').hidden=false; }
+$('esave').addEventListener('click', ()=>{
+  if(!editRes) return;
+  // bake a smaller photo with line + label
+  const s=Math.min(1,720/Math.max(pc.width,pc.height)), W=Math.round(pc.width*s), H=Math.round(pc.height*s);
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+  loupe=null; drawEdit(); x.drawImage(pc,0,0,W,H);
+  const label=`약 ${editRes.len.toFixed(1)}cm`;
   x.font=`800 ${Math.round(W*0.08)}px system-ui,sans-serif`;
   const tw=x.measureText(label).width, pad=W*0.03, h=W*0.11;
-  x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(pad, H-h-pad, tw+pad*2, h);
-  x.fillStyle='#fff'; x.textBaseline='middle'; x.fillText(label, pad*2, H-pad-h/2);
-  return c.toDataURL('image/jpeg',0.75);
+  x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(pad,H-h-pad,tw+pad*2,h);
+  x.fillStyle='#fff'; x.textBaseline='middle'; x.fillText(label,pad*2,H-pad-h/2);
+  const real=parseFloat($('ereal').value);
+  addRecord({len:editRes.len, a:editRes.a, b:editRes.b, tilt:editRes.tilt, dist:editRes.dist, real: real>0?real:null, img:c.toDataURL('image/jpeg',0.75)});
+  closeEditor();
+});
+$('eagain').addEventListener('click', ()=>{ closeEditor(); start(); });
+$('ecancel').addEventListener('click', closeEditor);
+
+/* ---------- fallback (no camera access): aim crosshair at body, head, tail ---------- */
+const fbSteps=['body','head','tail'], fbTips=['1단계: 십자선을 몸통에 맞추고 찍기','2단계: 십자선을 머리 끝에 맞추고 찍기','3단계: 십자선을 꼬리 끝에 맞추고 찍기','완료! 실제 길이를 알면 입력하고 저장하세요'];
+let fbStep=0, fbPts={}, fbRes=null;
+function viewRay(view){ const m=view.transform.matrix; return {pos:[m[12],m[13],m[14]], dir:[-m[8],-m[9],-m[10]]}; }
+function fbReset(){ fbStep=0; fbPts={}; fbRes=null; $('top').textContent=photoMode?'십자선을 물고기 몸통 가운데에 맞추고 찍기':fbTips[0]; $('res').innerHTML=''; $('real').style.display='none'; $('real').value=''; $('shot').textContent='찍기'; $('shot').disabled=false; $('reset').hidden=photoMode; $('dots').innerHTML=''; }
+function fbCompute(){
+  const {body,head,tail}=fbPts, n=body.ray.dir, p0=body.pt;
+  const onPlane=r=>{ const t=dot3(sub(p0,r.pos),n)/dot3(r.dir,n); return add(r.pos,mul(r.dir,t)); };
+  const b=len3(sub(onPlane(head.ray),onPlane(tail.ray)))*100, a=len3(sub(head.pt,tail.pt))*100;
+  const len=Math.abs(a-b)/b<0.1?(a+b)/2:b;
+  fbRes={len,a,b,dist:body.d};
+  $('res').innerHTML=`<big>약 ${len.toFixed(1)}cm</big><small>이 폰은 사진 저장을 지원하지 않아요</small>`;
+  $('real').style.display='block'; $('shot').textContent='기록 저장';
+}
+function fbDots(){
+  if(!lastView) return;
+  const inv=lastView.transform.inverse.matrix, P=lastView.projectionMatrix;
+  $('dots').innerHTML=Object.entries(fbPts).map(([k,p])=>{
+    const c=mulv(P,mulv(inv,[...p.pt,1])); if(c[3]<=0) return '';
+    const x=(c[0]/c[3]*.5+.5)*innerWidth, y=(1-(c[1]/c[3]*.5+.5))*innerHeight;
+    return `<div class="dot" style="left:${x}px;top:${y}px;background:${{body:'#4fd1ff',head:'#ff2e7e',tail:'#ffd23f'}[k]}"><span>${{body:'몸통',head:'머리',tail:'꼬리'}[k]}</span></div>`;
+  }).join('');
 }
 
-function compute(){
-  const {body,head,tail} = pts;
-  const a = v3.len(v3.sub(head.depthPt, tail.depthPt))*100;
-  const n = body.ray.dir, p0 = body.depthPt;
-  const onPlane = r => { const t = v3.dot(v3.sub(p0, r.pos), n) / v3.dot(r.dir, n); return v3.add(r.pos, v3.mul(r.dir, t)); };
-  const hb = onPlane(head.ray), tb = onPlane(tail.ray);
-  const b = v3.len(v3.sub(hb, tb))*100;
-  const len = pickLen(a,b);
-  const img = finishPhoto(hb, tb, len);
-  result = {a,b,len,dist:body.d,img};
-  $('res').innerHTML = `<big>약 ${len.toFixed(1)}cm</big><small>촬영 거리 약 ${(body.d*100).toFixed(0)}cm${img?' · 사진 저장됨':''}</small>`;
-  $('real').style.display='block';
-  $('shot').textContent='기록 저장';
-}
-
-function setStep(i){ step=i; $('top').textContent = tips[i]; }
-
+/* ---------- AR loop ---------- */
 function onFrame(t, frame){
   if(!session) return;
   session.requestAnimationFrame(onFrame);
@@ -248,23 +366,28 @@ function onFrame(t, frame){
   const d = depth ? sampleDepth(depth, 0.5, 0.5) : null;
   $('live').textContent = d ? `거리 ${(d*100).toFixed(0)}cm` : '깊이 인식 중… 폰을 살짝 움직여 주세요';
   if(sampling){
-    const ray = viewRay(view);
-    if(d){ sampling.ds.push(d); sampling.pts.push(v3.add(ray.pos, v3.mul(ray.dir,d))); sampling.rays.push(ray); }
-    if(step===0 && !sampling.photo && d) sampling.photo = grabPhoto(view);
+    if(d){ sampling.ds.push(d); const r=viewRay(view); sampling.pts.push(add(r.pos,mul(r.dir,d))); sampling.rays.push(r); }
     sampling.frames++;
-    if(sampling.frames>=12){
-      const s = sampling; sampling=null;
-      if(s.ds.length<4){ $('top').textContent = '깊이를 못 잡았어요. 폰을 살짝 움직이고 다시 찍어주세요'; }
-      else{
-        const avg = arr => [0,1,2].map(k=>arr.reduce((x,p)=>x+p[k],0)/arr.length);
-        pts[steps[step]] = { depthPt:avg(s.pts), ray:s.rays[Math.floor(s.rays.length/2)], d:median(s.ds) };
-        if(step===0) photo = s.photo||null;
-        if(step<2) setStep(step+1); else { setStep(3); compute(); }
+    if(sampling.frames>=10){
+      const s=sampling; sampling=null; $('shot').disabled=false;
+      if(s.ds.length<4){ $('top').textContent='깊이를 못 잡았어요. 폰을 살짝 움직이고 다시 찍어주세요'; }
+      else if(photoMode){
+        const img = grabPhoto(view);
+        if(img && depth){
+          const c={img, proj:view.projectionMatrix.slice(), dBody:median(s.ds), grid:depthGrid(depth)};
+          session.end(); openEditor(c); return;
+        }
+        photoMode=false; fbReset();
+        $('top').textContent='이 폰은 사진 캡처가 안 돼서 십자선 방식으로 바꿀게요. '+fbTips[0];
+      } else {
+        const avg=arr=>[0,1,2].map(k=>arr.reduce((x,p)=>x+p[k],0)/arr.length);
+        fbPts[fbSteps[fbStep]]={pt:avg(s.pts), ray:s.rays[Math.floor(s.rays.length/2)], d:median(s.ds)};
+        fbStep++; $('top').textContent=fbTips[fbStep];
+        if(fbStep===3) fbCompute();
       }
-      $('shot').disabled=false;
     }
   }
-  drawDots();
+  if(!photoMode) fbDots();
 }
 
 async function requestAR(withCamera){
@@ -275,7 +398,6 @@ async function requestAR(withCamera){
     depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
   });
 }
-
 async function start(){
   if(starting) return;
   starting=true; $('msg').textContent='';
@@ -292,21 +414,24 @@ async function start(){
       catch(e2){ throw new Error('AR 시작 실패: 깊이 인식(Depth API)을 지원하지 않는 기기일 수 있어요. ('+e2.message+')'); }
     }
     session = s;
-    session.addEventListener('end', ()=>{ session=null; binding=null; prog=null; $('ov').classList.remove('on'); });
+    session.addEventListener('end', ()=>{ session=null; binding=null; prog=null; sampling=null; $('ov').classList.remove('on'); });
     try{
       const canvas = document.createElement('canvas');
-      gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true, preserveDrawingBuffer:false});
+      gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
       if(gl.makeXRCompatible) await gl.makeXRCompatible();
       session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
       ref = await session.requestReferenceSpace('local');
-      binding = (window.XRWebGLBinding && session.enabledFeatures && session.enabledFeatures.includes('camera-access')) ? new XRWebGLBinding(session, gl) : null;
-      if(!binding && window.XRWebGLBinding && !session.enabledFeatures){ try{ binding = new XRWebGLBinding(session, gl); }catch(e){} }
+      binding = null;
+      if(window.XRWebGLBinding && (!session.enabledFeatures || session.enabledFeatures.includes('camera-access'))){
+        try{ binding = new XRWebGLBinding(session, gl); }catch(e){}
+      }
     }catch(e){
       try{ await session.end(); }catch(_){}
       throw new Error('AR 화면 준비 실패: '+e.message);
     }
+    photoMode = !!binding;
     $('ov').classList.add('on');
-    resetRun();
+    fbReset();
     session.requestAnimationFrame(onFrame);
   }catch(e){
     $('msg').textContent = e.message;
@@ -315,32 +440,27 @@ async function start(){
   }
 }
 
-function resetRun(){
-  pts={}; result=null; sampling=null; photo=null; setStep(0);
-  $('res').innerHTML=''; $('real').value=''; $('real').style.display='none';
-  $('shot').textContent='찍기'; $('shot').disabled=false;
-}
-
 $('start').addEventListener('click', start);
-$('reset').addEventListener('click', resetRun);
+$('reset').addEventListener('click', fbReset);
 $('exit').addEventListener('click', ()=>{ if(session) session.end(); });
 $('shot').addEventListener('click', ()=>{
-  if(step===3 && result){
-    const real = parseFloat($('real').value);
-    log.push({a:result.a, b:result.b, len:result.len, real: real>0 ? real : null, dist:result.dist, img:result.img||null, t:Date.now()});
-    saveLog(); resetRun(); return;
+  if(!photoMode && fbStep===3 && fbRes){
+    const real=parseFloat($('real').value);
+    addRecord({len:fbRes.len, a:fbRes.a, b:fbRes.b, dist:fbRes.dist, real: real>0?real:null, img:null});
+    fbReset(); return;
   }
   if(sampling) return;
-  sampling = {frames:0, ds:[], pts:[], rays:[], photo:null};
+  sampling = {frames:0, ds:[], pts:[], rays:[]};
   $('shot').disabled=true;
 });
 $('log').addEventListener('click', e=>{
-  const im = e.target.closest('img'); if(!im) return;
-  $('big').querySelector('img').src = im.src; $('big').classList.add('on');
+  const im=e.target.closest('img'); if(!im) return;
+  $('big').querySelector('img').src=im.src; $('big').classList.add('on');
 });
 $('big').addEventListener('click', ()=>$('big').classList.remove('on'));
 $('copy').addEventListener('click', async ()=>{
-  const txt = ['#\t길이(cm)\t실제(cm)\t오차(%)\tA(cm)\tB(cm)\t거리(cm)'].concat(log.map((r,i)=>[i+1, r.len.toFixed(1), r.real||'', r.real?((r.len-r.real)/r.real*100).toFixed(1):'', r.a.toFixed(1), r.b.toFixed(1), (r.dist*100).toFixed(0)].join('\t'))).join('\n');
+  const f=v=>v==null?'':v.toFixed(1);
+  const txt=['#\t길이(cm)\t실제(cm)\t오차(%)\tA(cm)\tB(cm)\t기울기(°)\t거리(cm)'].concat(log.map((r,i)=>[i+1,f(r.len),r.real||'',r.real?((r.len-r.real)/r.real*100).toFixed(1):'',f(r.a),f(r.b),r.tilt!=null?r.tilt.toFixed(0):'',(r.dist*100).toFixed(0)].join('\t'))).join('\n');
   try{ await navigator.clipboard.writeText(txt); $('copy').textContent='복사됨'; }catch(e){ $('copy').textContent='복사 실패'; }
   setTimeout(()=>$('copy').textContent='기록 복사',1500);
 });
