@@ -42,7 +42,7 @@ th:first-child,td:first-child{text-align:left}
 <body>
 <main id="home">
   <h1>물고기 길이 측정 테스트</h1>
-  <p>폰의 깊이 인식(ARCore)으로 물고기를 <b>손에 든 채로</b> 길이를 재는 테스트 페이지예요. 갤럭시 크롬에서 열어주세요.</p>
+  <p>폰의 깊이 인식(ARCore)으로 물고기를 <b>손에 든 채로</b> 길이를 재는 테스트 페이지예요. 갤럭시의 <b>크롬 앱</b>에서 열어주세요. 다른 앱 안의 브라우저에서는 안 될 수 있어요.</p>
   <ol>
     <li>물고기(또는 길이를 아는 막대)를 손에 들고, 카메라에서 50cm~1m 떨어뜨려요.</li>
     <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데 숫자가 거리예요.</li>
@@ -184,30 +184,47 @@ function onFrame(t, frame){
   drawDots();
 }
 
+let starting=false;
 async function start(){
-  $('msg').textContent='';
-  if(!window.isSecureContext){ $('msg').textContent='https 주소로 열어야 해요.'; return; }
-  if(!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false))){
-    $('msg').textContent='이 기기나 브라우저는 AR을 지원하지 않아요. 갤럭시의 크롬 최신 버전과 "Google Play 서비스(AR)"가 필요해요.'; return;
-  }
+  if(starting) return;
+  starting=true; $('msg').textContent='';
   try{
-    session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures:['depth-sensing','local'],
-      optionalFeatures:['dom-overlay'],
-      domOverlay:{root:$('ov')},
-      depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
-    });
+    if(session){ try{ await session.end(); }catch(e){} session=null; }
+    if(!window.isSecureContext) throw new Error('https 주소로 열어야 해요.');
+    if(!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)))
+      throw new Error('이 기기나 브라우저는 AR을 지원하지 않아요. 크롬 앱에서 열고, "Google Play 서비스(AR)"가 설치돼 있는지 확인해주세요.');
+    let s;
+    try{
+      s = await navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures:['depth-sensing','local'],
+        optionalFeatures:['dom-overlay'],
+        domOverlay:{root:$('ov')},
+        depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
+      });
+    }catch(e){
+      if(/already an active/i.test(e.message)) throw new Error('이전 AR 세션이 아직 켜져 있어요. 이 탭을 닫고 크롬 앱에서 주소를 새로 열어주세요.');
+      throw new Error('AR 시작 실패: 깊이 인식(Depth API)을 지원하지 않는 기기일 수 있어요. ('+e.message+')');
+    }
+    session = s;
+    session.addEventListener('end', ()=>{ session=null; $('ov').classList.remove('on'); });
+    try{
+      const canvas = document.createElement('canvas');
+      gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
+      if(gl.makeXRCompatible) await gl.makeXRCompatible();
+      session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+      ref = await session.requestReferenceSpace('local');
+    }catch(e){
+      try{ await session.end(); }catch(_){}
+      throw new Error('AR 화면 준비 실패: '+e.message);
+    }
+    $('ov').classList.add('on');
+    resetRun();
+    session.requestAnimationFrame(onFrame);
   }catch(e){
-    $('msg').textContent='AR 시작 실패: 이 기기가 깊이 인식(Depth API)을 지원하지 않을 수 있어요. ('+e.message+')'; return;
+    $('msg').textContent = e.message;
+  }finally{
+    starting=false;
   }
-  const canvas = document.createElement('canvas');
-  gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
-  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
-  ref = await session.requestReferenceSpace('local');
-  session.addEventListener('end', ()=>{ session=null; $('ov').classList.remove('on'); });
-  $('ov').classList.add('on');
-  resetRun();
-  session.requestAnimationFrame(onFrame);
 }
 
 function resetRun(){
