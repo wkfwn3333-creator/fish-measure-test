@@ -33,7 +33,10 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
 /* editor */
 #edit{padding-top:calc(env(safe-area-inset-top) + 12px)}
 #hint{font-size:18px;font-weight:700;text-align:center;margin:4px 0 10px}
-#pc{display:block;margin:0 auto;border-radius:10px;touch-action:none;background:#000}
+#pc{display:block;width:100%;margin:0 auto;border-radius:10px;touch-action:none;background:#000}
+#tools{display:grid;grid-template-columns:1fr 1fr repeat(4,48px);gap:6px;margin-top:10px}
+#tools button{min-height:48px;padding:0}
+#tools .on{background:var(--acc);color:#fff}
 #elen{text-align:center;font-size:40px;font-weight:800;line-height:1.1;margin-top:12px}
 #ewarn{text-align:center;color:#ffd23f;font-size:15px;min-height:22px;margin:4px 0 10px}
 #edit .row{margin-top:10px}
@@ -63,7 +66,7 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
     <li>물고기(또는 길이를 아는 막대)를 들고, 카메라에서 50cm~1m 떨어뜨려요. 물고기 옆면이 카메라를 보게 들어주세요.</li>
     <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데에 거리가 나오면 준비 완료예요.</li>
     <li>십자선을 <b>물고기 몸통 가운데</b>에 맞추고, 물고기 전체가 화면에 들어오게 해서 "찍기"를 눌러요.</li>
-    <li>사진에서 <b>머리 끝 → 꼬리 끝</b>을 탭해요. 점을 끌어서 위치를 고칠 수 있어요.</li>
+    <li>사진에서 <b>머리 끝 → 꼬리 끝</b>을 탭해요. 점을 고른 뒤 화면 아무 곳이나 끌면 천천히 움직여서 세밀하게 맞출 수 있어요. 화살표로 한 칸씩 옮길 수도 있어요.</li>
   </ol>
   <button class="main" id="start">측정 시작</button>
   <div id="msg"></div>
@@ -76,6 +79,7 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
 <section id="edit" hidden>
   <div id="hint">머리 끝을 탭하세요</div>
   <canvas id="pc"></canvas>
+  <div id="tools"><button class="ghost" id="selH">머리</button><button class="ghost" id="selT">꼬리</button><button class="ghost" data-n="-1,0" aria-label="왼쪽">←</button><button class="ghost" data-n="0,-1" aria-label="위">↑</button><button class="ghost" data-n="0,1" aria-label="아래">↓</button><button class="ghost" data-n="1,0" aria-label="오른쪽">→</button></div>
   <div id="elen">&nbsp;</div>
   <div id="ewarn"></div>
   <input id="ereal" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)">
@@ -212,11 +216,12 @@ function grabPhoto(view){
 }
 
 /* ---------- photo editor: tap head & tail ---------- */
-let cap=null, hd=null, tl=null, drag=null, loupe=null, editRes=null;
+let cap=null, hd=null, tl=null, drag=null, loupe=null, editRes=null, active='hd', last=null;
+const SLOW=0.35; // finger moves 1cm -> point moves 0.35cm, and the finger never covers the point
 const pc=$('pc'), px=pc.getContext('2d');
 
 function openEditor(c){
-  cap=c; hd=null; tl=null; editRes=null;
+  cap=c; hd=null; tl=null; editRes=null; active='hd';
   $('home').hidden=true; $('edit').hidden=false;
   $('ereal').value=''; $('esave').disabled=true; $('elen').innerHTML='&nbsp;'; $('ewarn').textContent='';
   const s=Math.min(1, 1440/Math.max(c.img.width,c.img.height));
@@ -225,12 +230,13 @@ function openEditor(c){
   scrollTo(0,0);
 }
 function fitCanvas(){
-  const maxW=Math.min(innerWidth-32,608), maxH=innerHeight*0.6;
+  const maxW=Math.min(innerWidth-24,616), maxH=innerHeight*0.68;
   const k=Math.min(maxW/pc.width, maxH/pc.height);
   pc.style.width=Math.round(pc.width*k)+'px'; pc.style.height=Math.round(pc.height*k)+'px';
 }
 function updateHint(){
-  $('hint').textContent = !hd ? '머리 끝을 탭하세요' : !tl ? '꼬리 끝을 탭하세요' : '점을 끌어서 위치를 고칠 수 있어요';
+  $('hint').textContent = !hd ? '머리 끝 근처를 탭하세요' : !tl ? '꼬리 끝 근처를 탭하세요' : '화면 아무 곳이나 끌면 선택한 점이 천천히 움직여요';
+  $('selH').classList.toggle('on', active==='hd'); $('selT').classList.toggle('on', active==='tl');
 }
 function toUV(e){
   const r=pc.getBoundingClientRect();
@@ -247,12 +253,13 @@ function drawEdit(){
   for(const [p,c,l] of [[hd,'#ff2e7e','머리'],[tl,'#ffd23f','꼬리']]){
     if(!p) continue;
     px.fillStyle=c; px.strokeStyle='#fff'; px.lineWidth=R*0.3;
-    px.beginPath(); px.arc(p[0]*W,p[1]*H,R,0,7); px.fill(); px.stroke();
+    px.beginPath(); px.arc(p[0]*W,p[1]*H,R*0.6,0,7); px.fill(); px.stroke();
+    if((p===hd&&active==='hd')||(p===tl&&active==='tl')){ px.strokeStyle=c; px.lineWidth=R*0.25; px.beginPath(); px.arc(p[0]*W,p[1]*H,R*1.6,0,7); px.stroke(); }
     px.font=`800 ${Math.round(R*1.4)}px system-ui,sans-serif`; px.fillStyle='#fff';
     px.strokeStyle='rgba(0,0,0,.7)'; px.lineWidth=R*0.35; px.strokeText(l,p[0]*W+R*1.4,p[1]*H-R*1.2); px.fillText(l,p[0]*W+R*1.4,p[1]*H-R*1.2);
   }
   if(loupe){ // magnifier while dragging, placed on the opposite side
-    const Z=3, S=W*0.28, sx=loupe[0]*W, sy=loupe[1]*H;
+    const Z=4, S=W*0.34, sx=loupe[0]*W, sy=loupe[1]*H;
     const lx = sx < W/2 ? W-S-10 : 10, ly=10;
     px.save(); px.beginPath(); px.arc(lx+S/2,ly+S/2,S/2,0,7); px.clip();
     px.drawImage(cap.img, (sx-S/(2*Z))*cap.img.width/W, (sy-S/(2*Z))*cap.img.height/H, S/Z*cap.img.width/W, S/Z*cap.img.height/H, lx,ly,S,S);
@@ -293,17 +300,27 @@ function nearest(uv){
 }
 pc.addEventListener('pointerdown', e=>{
   const uv=toUV(e); pc.setPointerCapture(e.pointerId);
-  drag = nearest(uv);
-  if(!drag){ if(!hd){ hd=uv; drag='hd'; } else if(!tl){ tl=uv; drag='tl'; } else return; }
-  if(drag==='hd') hd=uv; else tl=uv;
-  loupe=uv; updateHint(); drawEdit();
+  if(!hd){ hd=uv; active='hd'; }
+  else if(!tl){ tl=uv; active='tl'; }
+  else { const n=nearest(uv); if(n) active=n; }
+  drag=true; last=uv; loupe=active==='hd'?hd:tl; updateHint(); drawEdit();
 });
 pc.addEventListener('pointermove', e=>{
   if(!drag) return;
-  const uv=toUV(e); if(drag==='hd') hd=uv; else tl=uv;
-  loupe=uv; drawEdit();
+  const uv=toUV(e), p=active==='hd'?hd:tl;
+  p[0]=Math.min(1,Math.max(0,p[0]+(uv[0]-last[0])*SLOW));
+  p[1]=Math.min(1,Math.max(0,p[1]+(uv[1]-last[1])*SLOW));
+  last=uv; loupe=p; drawEdit();
 });
 const endDrag=()=>{ if(!drag) return; drag=null; loupe=null; measureEdit(); updateHint(); drawEdit(); };
+$('selH').addEventListener('click', ()=>{ if(hd){ active='hd'; updateHint(); drawEdit(); } });
+$('selT').addEventListener('click', ()=>{ if(tl){ active='tl'; updateHint(); drawEdit(); } });
+for(const b of document.querySelectorAll('#tools [data-n]')) b.addEventListener('click', ()=>{
+  const p=active==='hd'?hd:tl; if(!p) return;
+  const [dx,dy]=b.dataset.n.split(',').map(Number);
+  p[0]=Math.min(1,Math.max(0,p[0]+dx*2/pc.width)); p[1]=Math.min(1,Math.max(0,p[1]+dy*2/pc.height));
+  loupe=p; measureEdit(); drawEdit(); clearTimeout(b._t); b._t=setTimeout(()=>{ loupe=null; drawEdit(); },700);
+});
 pc.addEventListener('pointerup', endDrag);
 pc.addEventListener('pointercancel', endDrag);
 addEventListener('resize', ()=>{ if(cap) fitCanvas(); });
