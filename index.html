@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>물고기 길이 측정 테스트</title>
+<style>
+:root{--bg:#06222e;--ink:#eaf6fa;--acc:#ff2e7e;--sub:#9fc3d0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:30px;line-height:1.15;margin:8px 0 12px}
+p,li{color:var(--sub)}
+b{color:var(--ink)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;padding:0 20px;cursor:pointer}
+.main{background:var(--acc);color:#fff;width:100%;font-size:18px}
+.ghost{background:rgba(255,255,255,.14);color:var(--ink)}
+#msg{margin-top:12px;color:#ffb3cd}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.15);text-align:right}
+th:first-child,td:first-child{text-align:left}
+/* AR overlay */
+#ov{position:fixed;inset:0;display:none;pointer-events:none}
+#ov.on{display:block}
+#ov *{pointer-events:auto}
+#cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#cross:before{left:21px;top:0;width:2px;height:44px}
+#cross:after{top:21px;left:0;height:2px;width:44px}
+#live{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px;font-size:14px;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;padding:14px 16px;background:linear-gradient(rgba(0,0,0,.65),transparent);font-size:17px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}
+#bot{position:absolute;left:0;right:0;bottom:0;padding:16px;display:grid;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+#res{font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none}
+#res big{font-size:30px;font-weight:800;color:#fff}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+.dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #fff;pointer-events:none}
+.dot span{position:absolute;left:18px;top:-6px;font-size:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000}
+#real{width:100%;font-size:16px;min-height:48px;border-radius:12px;border:0;padding:0 12px}
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>물고기 길이 측정 테스트</h1>
+  <p>폰의 깊이 인식(ARCore)으로 물고기를 <b>손에 든 채로</b> 길이를 재는 테스트 페이지예요. 갤럭시 크롬에서 열어주세요.</p>
+  <ol>
+    <li>물고기(또는 길이를 아는 막대)를 손에 들고, 카메라에서 50cm~1m 떨어뜨려요.</li>
+    <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데 숫자가 거리예요.</li>
+    <li>십자선을 <b>몸통 → 머리 끝 → 꼬리 끝</b> 순서로 맞추고 "찍기"를 눌러요.</li>
+    <li>두 가지 계산 결과가 나와요. A는 끝점의 깊이를 직접 쓰고, B는 몸통 거리를 기준으로 계산해요.</li>
+  </ol>
+  <button class="main" id="start">측정 시작</button>
+  <div id="msg"></div>
+  <h2 style="font-size:20px;margin-top:28px">측정 기록</h2>
+  <table><thead><tr><th>#</th><th>A (cm)</th><th>B (cm)</th><th>실제 (cm)</th><th>A 오차</th><th>B 오차</th></tr></thead><tbody id="log"></tbody></table>
+  <p id="empty">아직 기록이 없어요.</p>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="copy">기록 복사</button><button class="ghost" id="clear">기록 지우기</button></div>
+</main>
+
+<div id="ov">
+  <div id="top">1단계: 십자선을 물고기 몸통에 맞추고 찍기</div>
+  <div id="cross"></div>
+  <div id="live">깊이 인식 중…</div>
+  <div id="dots"></div>
+  <div id="bot">
+    <div id="res"></div>
+    <input id="real" type="number" inputmode="decimal" placeholder="실제 길이(cm)를 알면 입력 (선택)" style="display:none">
+    <div class="row">
+      <button class="ghost" id="reset">다시</button>
+      <button class="main" id="shot">찍기</button>
+    </div>
+    <button class="ghost" id="exit">종료</button>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const steps = ['body','head','tail'];
+const labels = {body:'몸통',head:'머리',tail:'꼬리'};
+const colors = {body:'#4fd1ff',head:'#ff2e7e',tail:'#ffd23f'};
+const tips = ['1단계: 십자선을 물고기 몸통에 맞추고 찍기','2단계: 십자선을 머리 끝에 맞추고 찍기','3단계: 십자선을 꼬리 끝에 맞추고 찍기','완료! 실제 길이를 알면 입력 후 "기록 저장"'];
+let session=null, gl=null, ref=null, step=0, pts={}, sampling=null, lastView=null, result=null;
+let log=[];
+try{ log = JSON.parse(localStorage.getItem('fishlog')||'[]'); }catch(e){}
+
+const v3 = {
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  len:a=>Math.hypot(a[0],a[1],a[2])
+};
+const median = arr => { const s=[...arr].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; };
+
+function renderLog(){
+  $('log').innerHTML = log.map((r,i)=>{
+    const ea = r.real ? ((r.a-r.real)/r.real*100).toFixed(1)+'%' : '-';
+    const eb = r.real ? ((r.b-r.real)/r.real*100).toFixed(1)+'%' : '-';
+    return `<tr><td>${i+1}</td><td>${r.a.toFixed(1)}</td><td>${r.b.toFixed(1)}</td><td>${r.real||'-'}</td><td>${ea}</td><td>${eb}</td></tr>`;
+  }).join('');
+  $('empty').style.display = log.length ? 'none' : 'block';
+}
+function saveLog(){ try{ localStorage.setItem('fishlog', JSON.stringify(log)); }catch(e){} renderLog(); }
+
+// depth sample around a normalized view point; returns median meters or null
+function sampleDepth(depth, cx, cy){
+  const vals=[];
+  for(let dx=-2;dx<=2;dx++) for(let dy=-2;dy<=2;dy++){
+    const d = depth.getDepthInMeters(cx+dx*0.006, cy+dy*0.006);
+    if(d>0.05 && d<8) vals.push(d);
+  }
+  return vals.length>=5 ? median(vals) : null;
+}
+
+function viewRay(view){
+  const m = view.transform.matrix;
+  return { pos:[m[12],m[13],m[14]], dir:[-m[8],-m[9],-m[10]] };
+}
+
+function project(p){
+  if(!lastView) return null;
+  const vm = lastView.transform.inverse.matrix, pm = lastView.projectionMatrix;
+  const mulv = (M,v)=>[0,1,2,3].map(r=>M[r]*v[0]+M[4+r]*v[1]+M[8+r]*v[2]+M[12+r]*v[3]);
+  const c = mulv(pm, mulv(vm, [p[0],p[1],p[2],1]));
+  if(c[3]<=0) return null;
+  return [ (c[0]/c[3]*0.5+0.5)*innerWidth, (1-(c[1]/c[3]*0.5+0.5))*innerHeight ];
+}
+
+function drawDots(){
+  $('dots').innerHTML = Object.keys(pts).map(k=>{
+    const s = project(pts[k].depthPt); if(!s) return '';
+    return `<div class="dot" style="left:${s[0]}px;top:${s[1]}px;background:${colors[k]}"><span>${labels[k]}</span></div>`;
+  }).join('');
+}
+
+function compute(){
+  const {body,head,tail} = pts;
+  // A: direct depth at each tip
+  const a = v3.len(v3.sub(head.depthPt, tail.depthPt))*100;
+  // B: intersect tip rays with plane through body point, normal = camera dir at body capture
+  const n = body.ray.dir, p0 = body.depthPt;
+  const onPlane = r => { const t = v3.dot(v3.sub(p0, r.pos), n) / v3.dot(r.dir, n); return v3.add(r.pos, v3.mul(r.dir, t)); };
+  const b = v3.len(v3.sub(onPlane(head.ray), onPlane(tail.ray)))*100;
+  result = {a,b,dist:body.d};
+  $('res').innerHTML = `A (끝점 깊이) <big>${a.toFixed(1)}cm</big><br>B (몸통 기준) <big>${b.toFixed(1)}cm</big><br>촬영 거리 약 ${(body.d*100).toFixed(0)}cm`;
+  $('real').style.display='block';
+  $('shot').textContent='기록 저장';
+}
+
+function setStep(i){
+  step=i; $('top').textContent = tips[i];
+}
+
+function onFrame(t, frame){
+  if(!session) return;
+  session.requestAnimationFrame(onFrame);
+  const layer = session.renderState.baseLayer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const pose = frame.getViewerPose(ref);
+  if(!pose) return;
+  const view = pose.views[0]; lastView = view;
+  let depth=null;
+  try{ depth = frame.getDepthInformation(view); }catch(e){}
+  const d = depth ? sampleDepth(depth, 0.5, 0.5) : null;
+  $('live').textContent = d ? `거리 ${(d*100).toFixed(0)}cm` : '깊이 인식 중… 폰을 살짝 움직여 주세요';
+  if(sampling){
+    const ray = viewRay(view);
+    if(d){ sampling.ds.push(d); sampling.pts.push(v3.add(ray.pos, v3.mul(ray.dir,d))); sampling.rays.push(ray); }
+    sampling.frames++;
+    if(sampling.frames>=12){
+      const s = sampling; sampling=null;
+      if(s.ds.length<4){ $('top').textContent = '깊이를 못 잡았어요. 폰을 살짝 움직이고 다시 찍어주세요'; }
+      else{
+        const avg = arr => [0,1,2].map(k=>arr.reduce((x,p)=>x+p[k],0)/arr.length);
+        const r = s.rays[Math.floor(s.rays.length/2)];
+        pts[steps[step]] = { depthPt:avg(s.pts), ray:r, d:median(s.ds) };
+        if(step<2) setStep(step+1); else { setStep(3); compute(); }
+      }
+      $('shot').disabled=false;
+    }
+  }
+  drawDots();
+}
+
+async function start(){
+  $('msg').textContent='';
+  if(!window.isSecureContext){ $('msg').textContent='https 주소로 열어야 해요.'; return; }
+  if(!navigator.xr || !(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false))){
+    $('msg').textContent='이 기기나 브라우저는 AR을 지원하지 않아요. 갤럭시의 크롬 최신 버전과 "Google Play 서비스(AR)"가 필요해요.'; return;
+  }
+  try{
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['depth-sensing','local'],
+      optionalFeatures:['dom-overlay'],
+      domOverlay:{root:$('ov')},
+      depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32']}
+    });
+  }catch(e){
+    $('msg').textContent='AR 시작 실패: 이 기기가 깊이 인식(Depth API)을 지원하지 않을 수 있어요. ('+e.message+')'; return;
+  }
+  const canvas = document.createElement('canvas');
+  gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
+  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+  ref = await session.requestReferenceSpace('local');
+  session.addEventListener('end', ()=>{ session=null; $('ov').classList.remove('on'); });
+  $('ov').classList.add('on');
+  resetRun();
+  session.requestAnimationFrame(onFrame);
+}
+
+function resetRun(){
+  pts={}; result=null; sampling=null; setStep(0);
+  $('res').innerHTML=''; $('real').value=''; $('real').style.display='none';
+  $('shot').textContent='찍기'; $('shot').disabled=false;
+}
+
+$('start').addEventListener('click', start);
+$('reset').addEventListener('click', resetRun);
+$('exit').addEventListener('click', ()=>{ if(session) session.end(); });
+$('shot').addEventListener('click', ()=>{
+  if(step===3 && result){
+    const real = parseFloat($('real').value);
+    log.push({a:result.a, b:result.b, real: real>0 ? real : null, dist:result.dist});
+    saveLog(); resetRun(); return;
+  }
+  if(sampling) return;
+  sampling = {frames:0, ds:[], pts:[], rays:[]};
+  $('shot').disabled=true;
+});
+$('copy').addEventListener('click', async ()=>{
+  const txt = ['#\tA(cm)\tB(cm)\t실제(cm)\t거리(cm)'].concat(log.map((r,i)=>`${i+1}\t${r.a.toFixed(1)}\t${r.b.toFixed(1)}\t${r.real||''}\t${(r.dist*100).toFixed(0)}`)).join('\n');
+  try{ await navigator.clipboard.writeText(txt); $('copy').textContent='복사됨'; }catch(e){ $('copy').textContent='복사 실패'; }
+  setTimeout(()=>$('copy').textContent='기록 복사',1500);
+});
+$('clear').addEventListener('click', ()=>{ log=[]; saveLog(); });
+renderLog();
+}
+</script>
+</body>
+</html>
