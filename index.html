@@ -64,7 +64,7 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
   <p>물고기를 <b>손에 든 채로 한 번 찍고</b>, 사진에서 머리와 꼬리를 탭하면 길이가 나와요. 갤럭시의 <b>크롬 앱</b>에서 열어주세요.</p>
   <ol>
     <li>물고기(또는 길이를 아는 막대)를 들고, 카메라에서 50cm~1m 떨어뜨려요. 물고기 옆면이 카메라를 보게 들어주세요.</li>
-    <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데에 거리가 나오면 준비 완료예요.</li>
+    <li>시작하면 폰을 좌우로 살짝 움직여 깊이 인식을 잡아요. 가운데 표시가 <b>초록색 "준비됨"</b>이 되면 찍어요.</li>
     <li>십자선을 <b>물고기 몸통 가운데</b>에 맞추고, 물고기 전체가 화면에 들어오게 해서 "찍기"를 눌러요.</li>
     <li>사진에서 <b>머리 끝 → 꼬리 끝</b>을 탭해요. 점을 고른 뒤 화면 아무 곳이나 끌면 천천히 움직여서 세밀하게 맞출 수 있어요. 화살표로 한 칸씩 옮길 수도 있어요.</li>
   </ol>
@@ -108,6 +108,7 @@ input[type=number]{width:100%;font-size:16px;min-height:48px;border-radius:12px;
 {
 const $ = id => document.getElementById(id);
 const KEY='fishlog2';
+let ring=[];
 let session=null, gl=null, ref=null, binding=null, sampling=null, lastView=null, starting=false;
 let photoMode=true; // false = fallback (no camera access): aim crosshair at head/tail
 let log=[];
@@ -275,14 +276,22 @@ function measureEdit(){
   // B: both tips on the plane at body distance (facing the camera)
   const b = len3(sub(mul(dh,dB), mul(dt,dB)))*100;
   // A: each tip at its own depth (corrects tilt), only if both tips look like part of the fish
-  const zh=gridAt(cap.grid,hd[0],hd[1]), zt=gridAt(cap.grid,tl[0],tl[1]);
-  const ok = z => z && Math.abs(z-dB) < 0.3;
+  // fit depth along the fish body (15%..85% of the line) and extrapolate to the tips;
+  // tips themselves often hit the background, the body does not
+  const T=[], Z=[];
+  for(let i=0;i<=14;i++){
+    const t=0.15+0.7*i/14, z=gridAt(cap.grid, hd[0]+(tl[0]-hd[0])*t, hd[1]+(tl[1]-hd[1])*t);
+    if(z && Math.abs(z-dB)<0.3){ T.push(t); Z.push(z); }
+  }
   let a=null, tilt=0;
-  if(ok(zh)&&ok(zt)){
+  if(T.length>=6){
+    const n=T.length, mt=T.reduce((x,y)=>x+y)/n, mz=Z.reduce((x,y)=>x+y)/n;
+    let num=0, den=0; for(let i=0;i<n;i++){ num+=(T[i]-mt)*(Z[i]-mz); den+=(T[i]-mt)**2; }
+    const k=num/den, z0=mz-k*mt, zh=z0, zt=z0+k;
     a = len3(sub(mul(dh,zh), mul(dt,zt)))*100;
     tilt = Math.asin(Math.min(1, Math.abs(zh-zt)*100/a))*180/Math.PI;
   }
-  const len = (a && Math.abs(a-b)/b < 0.25) ? (a+b)/2 : b;
+  const len = (a && Math.abs(a-b)/b < 0.35) ? a : b;
   editRes={len,a,b,tilt,dist:dB};
   $('elen').textContent=`약 ${len.toFixed(1)}cm`;
   $('ewarn').textContent = tilt>20 ? '물고기가 기울어져 있어요. 카메라와 평행하게 들고 다시 찍으면 더 정확해요.' : '';
@@ -381,7 +390,15 @@ function onFrame(t, frame){
   let depth=null;
   try{ depth = frame.getDepthInformation(view); }catch(e){}
   const d = depth ? sampleDepth(depth, 0.5, 0.5) : null;
-  $('live').textContent = d ? `거리 ${(d*100).toFixed(0)}cm` : '깊이 인식 중… 폰을 살짝 움직여 주세요';
+  if(d){ ring.push(d); if(ring.length>15) ring.shift(); } else ring=[];
+  const m = ring.length ? median(ring) : null;
+  const stable = ring.length>=10 && (Math.max(...ring)-Math.min(...ring))/m < 0.04;
+  let tip = !d ? '깊이 인식 중… 폰을 살짝 움직여 주세요'
+    : d<0.35 ? `거리 ${(d*100).toFixed(0)}cm · 조금 더 멀리`
+    : d>1.2 ? `거리 ${(d*100).toFixed(0)}cm · 조금 더 가까이`
+    : stable ? `거리 ${(m*100).toFixed(0)}cm · 준비됨` : `거리 ${(d*100).toFixed(0)}cm · 잠깐 멈춰주세요`;
+  $('live').textContent = tip;
+  $('live').style.background = (d && stable && d>=0.35 && d<=1.2) ? 'rgba(20,140,80,.85)' : 'rgba(0,0,0,.55)';
   if(sampling){
     if(d){ sampling.ds.push(d); const r=viewRay(view); sampling.pts.push(add(r.pos,mul(r.dir,d))); sampling.rays.push(r); }
     sampling.frames++;
@@ -391,7 +408,7 @@ function onFrame(t, frame){
       else if(photoMode){
         const img = grabPhoto(view);
         if(img && depth){
-          const c={img, proj:view.projectionMatrix.slice(), dBody:median(s.ds), grid:depthGrid(depth)};
+          const c={img, proj:view.projectionMatrix.slice(), dBody:median(s.ds.concat(ring)), grid:depthGrid(depth)};
           session.end(); openEditor(c); return;
         }
         photoMode=false; fbReset();
@@ -431,7 +448,7 @@ async function start(){
       catch(e2){ throw new Error('AR 시작 실패: 깊이 인식(Depth API)을 지원하지 않는 기기일 수 있어요. ('+e2.message+')'); }
     }
     session = s;
-    session.addEventListener('end', ()=>{ session=null; binding=null; prog=null; sampling=null; $('ov').classList.remove('on'); });
+    session.addEventListener('end', ()=>{ ring=[]; session=null; binding=null; prog=null; sampling=null; $('ov').classList.remove('on'); });
     try{
       const canvas = document.createElement('canvas');
       gl = canvas.getContext('webgl', {xrCompatible:true, alpha:true});
